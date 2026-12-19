@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+/dts-v1/;
+
+/*
+ * Unionman / Solya UNG903E port -- UNVERIFIED DRAFT.
+ *
+ * Hardware facts taken from the stock firmware backup:
+ *   SoC: AN7581, 4x Cortex-A53, 512 MiB DDR (dram_limit=512M)
+ *   NAND: SPI NAND, 128 KiB eraseblock, ~128 MiB
+ *   PON:  XGS-PON, EN7572 optical front-end on I2C 0x50
+ *   WAN:  1x 10GE + 1x GE (external PHY on MDIO addr 0)
+ *   FXS:  2x POTS
+ *   WiFi: none
+ *   Board data: mtd9 "reservearea", 0x1c0000 bytes, gzip+tar
+ *     MAC ascii   @ 0xc1017 (12 chars, e.g. 344AC3194EA8)
+ *     PON serial  @ 0xc101d (12 chars, e.g. ZTEGC3194EA8)
+ *
+ * TODO (must be confirmed on real hardware before flashing):
+ *   - reset key GPIO, power/status LED GPIO and polarity
+ *   - external GE PHY compatible / phy-mode
+ *   - whether boot ROM enforces secure boot on a replacement BL2
+ */
+/memreserve/ 0x80000000 0x200000;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+#include "en7581.dtsi"
+
+/ {
+	model = "Unionman UNG903E";
+	compatible = "unionman,ung903e", "airoha,an7581", "airoha,en7581";
+
+	aliases {
+		serial0 = &uart1;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		/* TODO: BL2 publishes the real size; 512 MiB is the board baseline. */
+		reg = <0x0 0x80000000 0x0 0x20000000>;
+	};
+
+	keys {
+		compatible = "gpio-keys";
+		key-reset {
+			label = "reset";
+			linux,code = <KEY_RESTART>;
+			/* TODO: UNG00A uses GPIO0; verify on UNG903E. */
+			gpios = <&en7581_pinctrl 0 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		led-power {
+			label = "green:power";
+			/* TODO: stock env has internet_gpio=02; verify LED GPIO. */
+			gpios = <&en7581_pinctrl 2 GPIO_ACTIVE_LOW>;
+			default-state = "keep";
+		};
+	};
+};
+
+&en7581_pinctrl {
+	/* SoC pins 13..62 map to GPIO0..49. */
+	gpio-ranges = <&en7581_pinctrl 0 13 50>;
+};
+
+&snfi {
+	status = "okay";
+};
+
+&spi_nand {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		/* BootROM reads the BL2 preloader FIP at offset 0x800. */
+		bl2@0 {
+			label = "bl2";
+			reg = <0x00000000 0x00020000>;
+		};
+
+		/* UBI holds fip/ubootenv/factory/fit from 0x20000 onward. */
+		ubi@20000 {
+			label = "ubi";
+			reg = <0x00020000 0x00000000>;
+		};
+	};
+};
+
+&eth {
+	status = "okay";
+};
+
+&gdm1 {
+	/* 10GE WAN / recovery CPU port. */
+	status = "okay";
+};
