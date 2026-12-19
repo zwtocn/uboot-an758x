@@ -96,6 +96,12 @@ zn515xg-d)
 	soc=EN7581
 	parallel_nand=0
 	;;
+ung903e)
+	defconfig=an7581_unionman_ung903e_defconfig
+	artifact_prefix=an7581-unionman-ung903e
+	soc=EN7581
+	parallel_nand=0
+	;;
 ung00a)
 	defconfig=an7581_unionman_ung00a_defconfig
 	artifact_prefix=an7581-unionman-ung00a
